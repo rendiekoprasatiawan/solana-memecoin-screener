@@ -109,7 +109,7 @@ main{padding:10px 0 30px;display:grid;gap:10px}
 <label>Holder minimal<select id="minhold"><option value="0" selected>Semua</option><option value="100">100</option><option value="300">300</option><option value="1000">1.000</option></select></label>
 <label>Modal kamu (USD, opsional)<input id="modal" type="number" inputmode="decimal" min="0" placeholder="misal 100"></label>
 <label>Risiko per trade<select id="risk"><option value="1">1% modal</option><option value="2" selected>2% modal</option><option value="3">3% modal</option></select></label>
-<label style="grid-column:1/-1">API key Helius (gratis, untuk cek sniper &amp; bundle)<input id="hkey" type="password" autocomplete="off" placeholder="tempel API key dari helius.dev"></label>
+<label style="grid-column:1/-1">API key Helius (opsional, kalau cek sniper sering gagal)<input id="hkey" type="password" autocomplete="off" placeholder="tempel API key dari helius.dev"></label>
 <label class="ck"><input type="checkbox" id="hide" checked> Sembunyikan "Bahaya"</label>
 <label class="ck"><input type="checkbox" id="auto" checked> Auto refresh 60 dtk</label>
 </div>
@@ -132,7 +132,7 @@ main{padding:10px 0 30px;display:grid;gap:10px}
 <p><b>Label:</b> "Bahaya" = gagal cek kritis (mint/freeze aktif, LP tidak terkunci, top 10 &gt; 50%, likuiditas &lt; $5rb, sudah rug, ada pajak transfer). "Waspada" = skor keamanan di bawah 70. "Aman relatif" = lolos sebagian besar cek, tetap bisa turun.</p>
 <p><b>Rencana trading</b>: zona entry ditaruh sedikit di bawah harga sekarang (lebih dalam kalau harga baru terbang), stop loss 15 sampai 35% di bawah entry sesuai volatilitas, target jual bertahap +50%, +150%, +400%. Ukuran posisi dihitung supaya rugi saat kena stop loss tidak lebih dari 1 sampai 3% modal. Sinyal "Hindari" untuk token Bahaya atau likuiditas &lt; $10rb.</p>
 <p><b>Hasil &amp; simulasi</b> mencatat setiap sinyal "Boleh masuk" (dan pembanding "Hindari") lalu memantau harganya 1, 6 dan 24 jam, serta menguji rencana trading: apakah limit entry terisi, lalu kena target 1 atau stop loss duluan. Paper trading memakai saldo virtual $1.000 dengan biaya 1,5% per transaksi.</p>
-<p><b>Sniper &amp; bundle</b> (perlu API key Helius gratis): melihat transaksi pertama 15 holder terbesar. Beberapa holder yang membeli di blok yang sama = bundle, biasanya dompet dev. Holder yang masuk dalam ~8 detik pertama = sniper.</p>
+<p><b>Sniper &amp; bundle</b>: melihat transaksi pertama 15 holder terbesar. Beberapa holder yang membeli di blok yang sama = bundle, biasanya dompet dev. Holder yang masuk dalam ~8 detik pertama = sniper.</p>
 <p>Token pump.fun yang belum lulus ke DEX belum tercakup, karena pump.fun memblokir akses dari situs lain. Data bisa telat 1 sampai 5 menit.</p>
 </details>
 </div>
@@ -262,7 +262,7 @@ function exitSignals(t){
   return out;
 }
 /* ---------- sniper & bundle (Helius RPC) ---------- */
-function rpcUrl(){const k=S.get('hkey','');const o=S.get('rpc','');return o||(k?'https://mainnet.helius-rpc.com/?api-key='+encodeURIComponent(k):'')}
+function rpcUrl(){const k=S.get('hkey','');const o=S.get('rpc','');return o||(k?'https://mainnet.helius-rpc.com/?api-key='+encodeURIComponent(k):'https://solana-rpc.publicnode.com')}
 async function rpc(method,params){
   const r=await fetch(rpcUrl(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
   if(!r.ok)throw new Error(r.status===401||r.status===403?'API key ditolak':'RPC '+r.status);
@@ -291,8 +291,7 @@ async function checkSnipe(a){
 }
 function snipeHtml(t){
   const sb=snipe.get(t.addr);
-  if(!rpcUrl())return`<p class="note">Isi API key Helius di ⚙ untuk mengecek apakah holder besar adalah sniper (beli di detik pertama) atau bundle (beberapa dompet beli di blok yang sama, biasanya milik dev). Daftar gratis di helius.dev.</p>`;
-  if(!sb)return`<button data-act="snipe">Cek sniper &amp; bundle</button>`;
+  if(!sb)return`<button data-act="snipe">Cek sniper &amp; bundle</button><p class="note" style="margin-top:6px">Mengecek apakah holder besar adalah sniper (masuk di detik pertama) atau bundle (beberapa dompet beli di blok yang sama, biasanya milik dev).</p>`;
   if(sb.busy)return`<p class="note">Mengecek riwayat 15 holder terbesar…</p>`;
   if(sb.err)return`<p class="note">Gagal: ${esc(sb.err)}.</p><button data-act="snipe">Coba lagi</button>`;
   return`<div class="kv"><span>Bundle (beli di blok yang sama)</span><b class="${sb.bundlePct>=10?'down':'up'}">${sb.bundleN} dompet · ${sb.bundlePct.toFixed(1)}%</b><span>Sniper (masuk ≤ 8 detik pertama)</span><b class="${sb.snipePct>=10?'down':'up'}">${sb.snipeN} dompet · ${sb.snipePct.toFixed(1)}%</b><span>Holder yang berhasil dicek</span><b>${sb.checked} dari 15</b></div>
