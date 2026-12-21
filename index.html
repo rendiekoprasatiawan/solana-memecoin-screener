@@ -540,6 +540,7 @@ $('list').addEventListener('click',e=>{
 function sched(){clearInterval(timer);if($('auto').checked)timer=setInterval(()=>{if(!document.hidden)load()},60000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('auto').checked)load()});
 sched();load();
+window.__scr={T,rc,idle:()=>!busy&&!running&&!q.length,plan,fp,usd};
 }
 </script>
 </body>
