@@ -70,6 +70,14 @@ main{padding:10px 0 30px;display:grid;gap:10px}
 .bs i{background:var(--up)}
 .acts{display:flex;flex-wrap:wrap;gap:6px}
 .acts a,.acts button{font-size:14px;min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none}
+.sig{display:flex;gap:8px;align-items:center;padding:0 12px 12px;font-size:13px;flex-wrap:wrap}
+.sig b{padding:2px 8px;border-radius:999px;font-size:12px}
+.sig .s1{background:#14291f;color:var(--up)}.sig .s2{background:#2e2414;color:var(--warn)}.sig .s3{background:#3a1626;color:#ffb3bf}
+.exit{margin:0 12px 12px;padding:8px 10px;border-radius:10px;background:#3a1626;color:#ffd6de;font-size:13px}
+.plan{display:grid;gap:6px}
+.plan .lv{display:grid;grid-template-columns:7.5em 1fr auto;gap:8px;font-size:14px;padding:6px 8px;border-radius:8px;background:var(--card)}
+.plan .lv span{color:var(--mute);font-size:12px;align-self:center}
+.plan p{margin:0;font-size:13px;color:var(--mute)}
 .empty{text-align:center;color:var(--mute);padding:40px 10px}
 .how{color:var(--mute);font-size:14px;padding-bottom:40px}
 .how summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items:center}
@@ -89,6 +97,8 @@ main{padding:10px 0 30px;display:grid;gap:10px}
 <label>Umur maksimal<select id="maxage"><option value="1">1 jam</option><option value="6">6 jam</option><option value="24">24 jam</option><option value="72" selected>3 hari</option><option value="9999">Semua</option></select></label>
 <label>Market cap maksimal<select id="maxmc"><option value="1e12" selected>Semua</option><option value="100000">$100rb</option><option value="500000">$500rb</option><option value="1000000">$1jt</option><option value="10000000">$10jt</option></select></label>
 <label>Holder minimal<select id="minhold"><option value="0" selected>Semua</option><option value="100">100</option><option value="300">300</option><option value="1000">1.000</option></select></label>
+<label>Modal kamu (USD, opsional)<input id="modal" type="number" inputmode="decimal" min="0" placeholder="misal 100"></label>
+<label>Risiko per trade<select id="risk"><option value="1">1% modal</option><option value="2" selected>2% modal</option><option value="3">3% modal</option></select></label>
 <label class="ck"><input type="checkbox" id="hide" checked> Sembunyikan "Bahaya"</label>
 <label class="ck"><input type="checkbox" id="auto" checked> Auto refresh 60 dtk</label>
 </div>
@@ -108,6 +118,7 @@ main{padding:10px 0 30px;display:grid;gap:10px}
 <p><b>Momentum</b> menggabungkan percepatan volume (1 jam terakhir vs rata-rata 5 jam sebelumnya), lonjakan 5 menit, tekanan beli, keramaian transaksi, besar volume, tren harga 1 jam, dan pertumbuhan holder. Pertumbuhan holder dihitung dari pantauan app ini, jadi baru muncul setelah app terbuka beberapa menit. Harga yang anjlok tajam mendapat potongan.</p>
 <p><b>Keamanan</b> dari 12 cek: mint dan freeze authority, LP terkunci atau dibakar, top 10 holder di luar pool, porsi dev, jaringan insider, jumlah holder, likuiditas, rasio likuiditas ke market cap, sosial media, riwayat rug dan token tiruan, serta pajak transfer. Sumber: RugCheck dan DexScreener.</p>
 <p><b>Label:</b> "Bahaya" = gagal cek kritis (mint/freeze aktif, LP tidak terkunci, top 10 &gt; 50%, likuiditas &lt; $5rb, sudah rug, ada pajak transfer). "Waspada" = skor keamanan di bawah 70. "Aman relatif" = lolos sebagian besar cek, tetap bisa turun.</p>
+<p><b>Rencana trading</b>: zona entry ditaruh sedikit di bawah harga sekarang (lebih dalam kalau harga baru terbang), stop loss 15 sampai 35% di bawah entry sesuai volatilitas, target jual bertahap +50%, +150%, +400%. Ukuran posisi dihitung supaya rugi saat kena stop loss tidak lebih dari 1 sampai 3% modal. Sinyal "Hindari" untuk token Bahaya atau likuiditas &lt; $10rb.</p>
 <p>Token pump.fun yang belum lulus ke DEX belum tercakup. Data bisa telat 1 sampai 5 menit.</p>
 </details>
 </div>
@@ -120,6 +131,7 @@ const clamp=x=>Math.max(0,Math.min(1,x||0));
 const usd=n=>n==null||isNaN(n)?'–':'$'+(n>=1e9?(n/1e9).toFixed(2)+'M':n>=1e6?(n/1e6).toFixed(2)+'jt':n>=1e3?(n/1e3).toFixed(1)+'rb':(+n).toFixed(0));
 const pct=n=>n==null||isNaN(n)?'–':(n>0?'+':'')+(Math.abs(n)>=1000?Math.round(n).toLocaleString('id-ID'):(+n).toFixed(1))+'%';
 const cls=n=>n>0?'up':n<0?'down':'';
+const fp=n=>{n=+n;if(!n)return'–';if(n>=1)return'$'+n.toFixed(4);const z=Math.floor(-Math.log10(n));return'$'+n.toFixed(z+3)};
 const ago=ms=>{if(!ms)return'?';const m=(Date.now()-ms)/6e4;return m<60?Math.round(m)+'m':m<1440?(m/60).toFixed(1)+'j':(m/1440).toFixed(1)+'h'};
 const S={get(k,d){try{const v=localStorage.getItem('sms2_'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('sms2_'+k,JSON.stringify(v))}catch{}}};
 
@@ -127,7 +139,7 @@ let T=new Map(),rc=new Map(),open=new Set(),seen=new Set(),tab=S.get('tab','pelu
 let watch=S.get('watch',{}),hold=S.get('hold',{});
 
 /* ---------- controls ---------- */
-for(const id of['minliq','maxage','maxmc','minhold']){const v=S.get(id,null);if(v!=null)$(id).value=v;if(!$(id).value)$(id).selectedIndex=0;$(id).onchange=()=>{S.set(id,$(id).value);render()}}
+for(const id of['minliq','maxage','maxmc','minhold','modal','risk']){const v=S.get(id,null);if(v!=null)$(id).value=v;if(!$(id).value)$(id).selectedIndex=0;$(id).onchange=()=>{S.set(id,$(id).value);for(const t of T.values())if(t.p)calc(t);render()}}
 for(const id of['hide','auto']){$(id).checked=S.get(id,$(id).checked);$(id).onchange=()=>{S.set(id,$(id).checked);id==='auto'?sched():render()}}
 $('fbtn').onclick=()=>{const on=$('filt').classList.toggle('on');$('fbtn').setAttribute('aria-expanded',on)};
 document.querySelectorAll('.tabs button').forEach(b=>{b.onclick=()=>{tab=b.dataset.t;S.set('tab',tab);setTabs();render();if(tab==='watch')load()}});
@@ -191,8 +203,43 @@ function safety(t){
   const verdict=crit?'d':!r?'n':r.err?(score>=70?'w':'w'):score>=70?'a':'w';
   return{C,score,verdict,ready:!!r,rcErr:r?.err,risks:ok?(r.risks||[]):[]};
 }
+function plan(t){
+  const p=t.p,pc=p.priceChange||{},P=+p.priceUsd,mc=p.marketCap||p.fdv||0,liq=p.liquidity?.usd||0;
+  const x1=p.txns?.h1||{},x5=p.txns?.m5||{},bp1=(x1.buys||0)/(((x1.buys||0)+(x1.sells||0))||1);
+  const vol=Math.min(.25,Math.max(.06,Math.abs(pc.m5||0)/100*2,Math.abs(pc.h1||0)/100/2.5));
+  const sl=Math.min(.35,Math.max(.15,vol*1.6));
+  let sig,why;
+  if(t.s.verdict==='d'||liq<10000){sig=3;why=t.s.verdict==='d'?'Gagal cek keamanan kritis.':'Likuiditas terlalu kecil, susah jual.'}
+  else if(!t.s.ready){sig=2;why='Tunggu cek keamanan selesai.'}
+  else if((pc.h1||0)>100||(pc.m5||0)>25){sig=2;why='Sudah naik tajam. Jangan kejar, tunggu koreksi ke zona entry.'}
+  else if((pc.h1||0)<-30){sig=2;why='Sedang dijual besar-besaran. Tunggu harga stabil dulu.'}
+  else if(t.m.score<40||bp1<.5){sig=2;why='Momentum atau tekanan beli masih lemah.'}
+  else if(t.s.verdict==='a'&&t.op>=45){sig=1;why='Momentum kuat dan lolos sebagian besar cek keamanan.'}
+  else{sig=2;why='Ada beberapa cek yang belum lolos. Kalau masuk, pakai porsi kecil.'}
+  const chase=(pc.h1||0)>100||(pc.m5||0)>25;
+  const eHi=P*(1-(chase?vol:vol/4)),eLo=P*(1-(chase?vol*2:vol)),eMid=(eHi+eLo)/2;
+  const SL=eMid*(1-sl);
+  const tps=[[1,.5,'jual 50% (modal kembali)'],[2,1.5,'jual 25%'],[3,4,'sisanya, atau trailing stop 25%']];
+  const mcAt=x=>mc&&P?usd(mc*x/P):'–';
+  const risk=+$('risk').value/100,modal=+$('modal').value||0;
+  const sizePct=Math.min(.1,risk/sl),maxSlip=liq*.01;
+  return{sig,why,eLo,eHi,SL,sl,tps:tps.map(([n,g,l])=>({n,price:eMid*(1+g),g,l})),mcAt,sizePct,size:modal?modal*sizePct:null,maxSlip};
+}
+function exitSignals(t){
+  const w=watch[t.addr];if(!w)return[];
+  const p=t.p,P=+p.priceUsd,x5=p.txns?.m5||{},out=[],pl=plan(t);
+  if(w.p&&P<=w.p*(1-pl.sl))out.push('Harga sudah turun '+Math.round((1-P/w.p)*100)+'% dari saat disimpan, kena batas stop loss');
+  if(w.p&&P>=w.p*1.5&&!w.tp1)out.push('Sudah +'+Math.round((P/w.p-1)*100)+'%, pertimbangkan ambil untung sebagian');
+  if(w.liq&&(p.liquidity?.usd||0)<w.liq*.6)out.push('Likuiditas turun >40% sejak disimpan (tanda rugpull)');
+  if((x5.sells||0)>=20&&(x5.sells||0)>(x5.buys||0)*2)out.push('Jual 2x lebih banyak dari beli dalam 5 menit');
+  if((p.priceChange?.m5||0)<-20)out.push('Harga anjlok >20% dalam 5 menit');
+  if(t.s.verdict==='d')out.push('Cek keamanan berubah jadi Bahaya');
+  if(t.m.hr!=null&&t.m.hr<-30)out.push('Holder berkurang cepat');
+  return out;
+}
+const SIG={1:['s1','Boleh masuk bertahap'],2:['s2','Tunggu'],3:['s3','Hindari']};
 const VL={a:'Aman relatif',w:'Waspada',d:'Bahaya',n:'Mengecek…'};
-function calc(t){t.m=momentum(t);t.s=safety(t);t.op=Math.round(t.m.score*(t.s.verdict==='d'?.3:.4+.6*t.s.score/100));}
+function calc(t){t.m=momentum(t);t.s=safety(t);t.op=Math.round(t.m.score*(t.s.verdict==='d'?.3:.4+.6*t.s.score/100));t.pl=plan(t);t.ex=exitSignals(t)}
 
 /* ---------- data ---------- */
 async function fetchPairs(addrs){
@@ -268,6 +315,8 @@ function card(t){
 <button class="h" data-act="tog" aria-expanded="${open.has(t.addr)}">${img}<div class="nm"><b>${esc(b.symbol)}${w?'<em>★</em>':''}</b><small>${esc(b.name)} · ${ago(p.pairCreatedAt)} · MC ${usd(p.marketCap||p.fdv)}</small></div>
 <div class="sc"><b>${t.op}</b><span class="v ${s.verdict}">${VL[s.verdict]}</span></div></button>
 <div class="mini"><div><span>Likuiditas</span>${usd(p.liquidity?.usd)}</div><div><span>Vol 1 jam</span>${usd(p.volume?.h1)}</div><div><span>${since!=null?'Sejak ★':'Harga 1 jam'}</span><b class="${cls(since??p.priceChange?.h1)}">${pct(since??p.priceChange?.h1)}</b></div><div><span>Holder</span>${holders}</div></div>
+<div class="sig"><b class="${SIG[t.pl.sig][0]}">${SIG[t.pl.sig][1]}</b><span>${t.pl.sig===3?esc(t.pl.why):`Entry ${fp(t.pl.eLo)}–${fp(t.pl.eHi)} · SL ${fp(t.pl.SL)}`}</span></div>
+${t.ex.length?`<div class="exit"><b>⚠ Saran keluar:</b> ${t.ex.map(esc).join('; ')}</div>`:''}
 ${open.has(t.addr)?`<div class="det">${detail(t)}</div>`:''}
 </article>`;
 }
@@ -285,6 +334,15 @@ ${m.hr==null?'<p style="margin:4px 0 0;font-size:12px;color:var(--mute)">Pertumb
 <div><span>6 jam</span><b class="${cls(pc.h6)}">${pct(pc.h6)}</b></div><div><span>24 jam</span><b class="${cls(pc.h24)}">${pct(pc.h24)}</b></div><div><span>Vol 24 jam</span>${usd(p.volume?.h24)}</div>
 <div style="grid-column:1/-1"><span>Beli vs jual · 5 menit ${m5.b}/${m5.s} · 1 jam ${h1.b}/${h1.s}</span><div class="bs"><i style="width:${h1.pct}%"></i></div></div>
 </div>
+<div class="plan"><h3>Rencana trading otomatis (bukan saran keuangan)</h3>
+<p><b class="${SIG[t.pl.sig][0].replace('s1','up').replace('s2','').replace('s3','down')}">${SIG[t.pl.sig][1]}.</b> ${esc(t.pl.why)}</p>
+${t.pl.sig!==3?`<p>Harga sekarang ${fp(t.p.priceUsd)}${+t.p.priceUsd>t.pl.eHi?', di atas zona entry. Pasang limit order di zona ini, jangan beli di harga pucuk.':', sudah di dalam zona entry.'}</p>`:''}
+<div class="lv"><span>Zona entry</span><b>${fp(t.pl.eLo)} – ${fp(t.pl.eHi)}</b><span>MC ${t.pl.mcAt(t.pl.eLo)}–${t.pl.mcAt(t.pl.eHi)}</span></div>
+<div class="lv"><span>Stop loss</span><b class="down">${fp(t.pl.SL)}</b><span>−${Math.round(t.pl.sl*100)}% · MC ${t.pl.mcAt(t.pl.SL)}</span></div>
+${t.pl.tps.map(x=>`<div class="lv"><span>Target ${x.n}</span><b class="up">${fp(x.price)}</b><span>+${Math.round(x.g*100)}% · ${x.l}</span></div>`).join('')}
+<p>Ukuran posisi maksimal: <b>${(t.pl.sizePct*100).toFixed(1)}% modal</b>${t.pl.size!=null?` (≈ $${t.pl.size.toFixed(2)})`:''}, supaya kalau kena stop loss kamu hanya rugi ${$('risk').value}% modal${t.pl.size==null?'. Isi modal di ⚙ untuk nominalnya':''}. Beli maksimal ≈ ${usd(t.pl.maxSlip)} sekali transaksi agar slippage di bawah ~2%.</p>
+<p>Saran keluar lebih awal: likuiditas turun tajam, jual 2x lebih banyak dari beli, holder berkurang, atau label berubah jadi Bahaya. Token di ★ Watchlist dipantau otomatis untuk sinyal ini.</p>
+<p>Zona entry dan stop loss dihitung dari volatilitas harga terakhir. Ini aturan mekanis, bukan ramalan, dan harga bisa melewati stop loss saat anjlok cepat.</p></div>
 <div><h3>Checklist keamanan</h3>${!s.ready?'<p style="margin:0">Mengambil data RugCheck…</p>':s.rcErr?'<p style="margin:0 0 6px">Data RugCheck tidak tersedia, cek on-chain belum lengkap.</p>':''}
 <ul class="chk">${s.C.map(c=>`<li><b class="${c.pass==null?'':c.pass?'up':'down'}">${c.pass==null?'?':c.pass?'✓':'✗'}</b><span>${esc(c.label)}${c.crit?' <b class="down">(kritis)</b>':''}</span><small>${esc(c.note)}</small></li>`).join('')}</ul>
 ${rk.length?`<p style="margin:8px 0 0;font-size:13px">Catatan RugCheck: ${rk.map(r=>esc(r.name)).join(', ')}</p>`:''}</div>
@@ -335,7 +393,7 @@ $('list').addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.closest('.c').dataset.a,t=T.get(a);
   if(b.dataset.act==='tog'){open.has(a)?open.delete(a):(open.add(a),(!rc.get(a)||rc.get(a).err)&&rcFetch(a,true));rerenderOne(a)}
-  else if(b.dataset.act==='watch'){watch[a]?delete watch[a]:(watch[a]={p:+t.p.priceUsd||null,t:Date.now()});S.set('watch',watch);setTabs();rerenderOne(a)}
+  else if(b.dataset.act==='watch'){watch[a]?delete watch[a]:(watch[a]={p:+t.p.priceUsd||null,t:Date.now(),liq:t.p.liquidity?.usd||null});S.set('watch',watch);setTabs();rerenderOne(a)}
   else if(b.dataset.act==='copy'){try{await navigator.clipboard.writeText(a);b.textContent='Tersalin ✓'}catch{b.textContent=a}setTimeout(()=>b.textContent='Salin alamat',1800)}
 });
 $('go').onclick=load;
