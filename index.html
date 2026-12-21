@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1a0f1f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Screener memecoin Solana</title>
 <meta name="description" content="Screener real-time memecoin Solana: skor peluang dari momentum dan keamanan, checklist anti-rugpull, cek token, dan watchlist. Data dari DexScreener dan RugCheck. DYOR.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -498,7 +501,7 @@ ${paper.hist.length?`<h3 style="margin:12px 0 6px;font-size:13px;color:var(--mut
 </div>
 <div class="box"><h2>Sinyal terakhir</h2>${rs.length?`<div class="lst">${rs.map(x=>`<div><span>${esc(x.sym)} <small>${x.k==='masuk'?'Masuk':'Hindari'} · ${ago(x.t)} lalu</small></span>${pf((x.last/x.P-1)*100)}${stat2(x)}</div>`).join('')}</div>`:'<p class="note">Belum ada sinyal tercatat. Biarkan app terbuka; tiap token yang dapat sinyal akan dicatat dan dipantau 24 jam.</p>'}</div>
 <p class="note">Hasil hanya terpantau selama app terbuka di HP ini. Saat app tertutup, cek 1/6/24 jam yang terlewat ditandai kosong. Perlu puluhan sinyal sebelum angkanya berarti. Biaya dan slippage simulasi 1,5% per transaksi.</p>
-<div class="row"><button id="rst" style="font-size:14px">Reset data hasil &amp; simulasi</button></div>`;
+<div class="row" style="flex-wrap:wrap"><button id="cpy" class="main" style="font-size:14px">Salin ringkasan hasil</button><button id="rst" style="font-size:14px">Reset data hasil &amp; simulasi</button></div>`;
 }
 
 /* ---------- RugCheck queue ---------- */
@@ -536,6 +539,10 @@ $('go').onclick=load;
 let rstArm=0;
 $('list').addEventListener('click',e=>{
   const ps=e.target.closest('[data-ps]');if(ps){paperSell(ps.dataset.ps);render();return}
+  if(e.target.id==='cpy'){const f=v=>v==null?'-':v.toFixed(1)+'%',L=k=>{const x=stat(k);return`${k}: ${x.n} sinyal, terisi ${x.fill}, TP1 ${x.tp}, SL ${x.sl}, hasil rata2 ${f(x.res)}, +1j ${f(x.h1)}, +6j ${f(x.h6)}, +24j ${f(x.h24)}, naik 24j ${x.win==null?'-':x.win.toFixed(0)+'%'}, puncak rata2 ${f(x.peak)}`};
+    const eq=paper.bal+Object.entries(paper.pos).reduce((s,[a,o])=>s+o.qty*(+T.get(a)?.p?.priceUsd||0),0);
+    const txt=['Hasil screener ('+new Date().toLocaleDateString('id-ID')+')',L('masuk'),L('hindari'),`paper: ekuitas $${eq.toFixed(2)}, ${paper.hist.length} trade selesai, menang ${paper.hist.filter(h=>h.pnl>0).length}`].join('\n');
+    navigator.clipboard.writeText(txt).then(()=>e.target.textContent='Tersalin ✓, tempel ke chat',()=>e.target.textContent='Gagal menyalin');return}
   if(e.target.id==='rst'){if(Date.now()-rstArm<4000){sigs=[];paper={bal:1000,pos:{},hist:[]};S.set('sigs',sigs);S.set('paper',paper);render()}else{rstArm=Date.now();e.target.textContent='Ketuk lagi untuk konfirmasi reset'}}
 });
 function sched(){clearInterval(timer);if($('auto').checked)timer=setInterval(()=>{if(!document.hidden)load()},60000)}
