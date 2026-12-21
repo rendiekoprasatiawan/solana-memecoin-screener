@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screener memecoin Solana</title>
+<meta name="description" content="Screener real-time memecoin Solana: momentum volume, transaksi dan likuiditas, plus tanda bahaya rugpull. Data dari DexScreener dan RugCheck.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--card:#241629;--line:#3a2840;--ink:#fff;--mute:#b9a9c9;--rose:#ff8fa3;--dusk:#8f7aa8;--up:#5fe0a0;--down:#ff6b7f;--warn:#ffc46b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--rose)}
+header{padding:20px 16px 8px;max-width:1240px;margin:auto}
+h1{font:300 clamp(32px,8vw,52px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 6px}
+.sub{color:var(--mute);margin:0;font-size:15px}
+.warnbox{max-width:1240px;margin:12px auto 0;padding:0 16px}
+.warnbox p{margin:0;padding:12px 14px;border-radius:12px;background:#3a1626;color:#ffd6de;font-size:14px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar>div{max-width:1240px;margin:auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,button,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
+button{cursor:pointer}
+button.main{background:var(--rose);color:#1a0f1f;border:0;font-weight:600}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+label.ck{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);min-height:44px}
+label.ck input{min-height:0;width:20px;height:20px;accent-color:var(--rose)}
+.status{font-size:13px;color:var(--mute);width:100%}
+main{max-width:1240px;margin:auto;padding:12px 16px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;gap:10px;align-items:center}
+.top img,.ph{width:40px;height:40px;border-radius:50%;flex:none;background:var(--line);object-fit:cover}
+.nm{flex:1}
+.nm b{font-size:17px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm span{font-size:13px;color:var(--mute);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc{text-align:right;flex:none}
+.sc b{font:600 30px/1 "Inter Tight",sans-serif;color:var(--rose);display:block}
+.sc span{font-size:12px;color:var(--mute)}
+.meter{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--rose)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;font-size:14px}
+.stats div span{display:block;font-size:12px;color:var(--mute)}
+.up{color:var(--up)}.down{color:var(--down)}
+.bs{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--down)}
+.bs i{background:var(--up)}
+.flags{display:flex;flex-wrap:wrap;gap:6px}
+.f{font-size:13px;padding:3px 9px;border-radius:999px;border:1px solid}
+.f.d{color:#ffb3bf;border-color:#7a2a3a;background:#3a1626}
+.f.w{color:var(--warn);border-color:#6b5328;background:#2e2414}
+.f.ok{color:var(--up);border-color:#2a5a45;background:#14291f}
+.f.i{color:var(--mute);border-color:var(--line)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts a,.acts button{font-size:14px;min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);text-decoration:none}
+.det{border-top:1px solid var(--line);padding-top:10px;font-size:14px;color:var(--mute)}
+.det table{width:100%;border-collapse:collapse;font-size:13px}
+.det td{padding:3px 0;border-bottom:1px solid var(--line)}
+.det td:last-child{text-align:right;color:var(--ink)}
+.empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:40px 0}
+details.how{max-width:1240px;margin:0 auto 40px;padding:0 16px;color:var(--mute);font-size:15px}
+details.how summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items:center}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .2s}.card.new{border-color:var(--rose)}}
+</style>
+</head>
+<body>
+<header>
+<h1>Screener memecoin Solana</h1>
+<p class="sub">Token baru yang volume, transaksi dan likuiditasnya sedang naik cepat, diurutkan menurut skor momentum, lengkap dengan tanda bahayanya.</p>
+</header>
+<div class="warnbox"><p><b>Bukan jaminan profit.</b> Skor momentum hanya menunjukkan aktivitas yang sedang ramai, bukan kepastian harga akan naik. Sebagian besar memecoin baru berakhir turun atau rugpull. Selalu cek tanda bahaya, pakai uang yang siap hilang, dan jangan percaya siapa pun yang menjanjikan "pasti 10X".</p></div>
+<div class="bar"><div>
+<select id="sort" aria-label="Urutkan">
+<option value="score">Urut: skor momentum</option>
+<option value="vol">Urut: volume 1 jam</option>
+<option value="tx">Urut: transaksi 1 jam</option>
+<option value="pc1">Urut: kenaikan 1 jam</option>
+<option value="age">Urut: paling baru</option>
+<option value="safe">Urut: paling aman</option>
+</select>
+<select id="minliq" aria-label="Likuiditas minimal">
+<option value="0">Likuiditas: semua</option>
+<option value="5000" selected>Likuiditas ≥ $5rb</option>
+<option value="20000">Likuiditas ≥ $20rb</option>
+<option value="50000">Likuiditas ≥ $50rb</option>
+<option value="100000">Likuiditas ≥ $100rb</option>
+</select>
+<select id="maxage" aria-label="Umur maksimal">
+<option value="6">Umur ≤ 6 jam</option>
+<option value="24">Umur ≤ 24 jam</option>
+<option value="72" selected>Umur ≤ 3 hari</option>
+<option value="9999">Umur: semua</option>
+</select>
+<label class="ck"><input type="checkbox" id="hide"> Sembunyikan risiko tinggi</label>
+<label class="ck"><input type="checkbox" id="auto" checked> Auto 60 dtk</label>
+<button class="main" id="go">Muat ulang</button>
+<div class="status" id="status">Memuat…</div>
+</div></div>
+<main id="list"></main>
+<details class="how">
+<summary>Cara kerja skor dan tanda bahaya</summary>
+<p><b>Sumber data:</b> token Solana yang baru diprofilkan, di-boost, atau di-takeover komunitas di DexScreener, lalu data pair-nya (harga, volume, transaksi, likuiditas). Tanda bahaya on-chain dari RugCheck.</p>
+<p><b>Skor momentum (0 sampai 100)</b> menggabungkan: percepatan volume (volume 1 jam dibanding rata-rata per jam dalam 6 jam), percepatan 5 menit terakhir, tekanan beli (porsi transaksi beli dalam 1 jam), jumlah transaksi, besar volume 1 jam, dan perubahan harga 1 jam. Token yang harganya sedang anjlok tajam mendapat potongan skor. Skor tinggi berarti sedang ramai, bukan berarti akan naik.</p>
+<p><b>Tanda bahaya:</b> mint atau freeze authority belum di-revoke (dev bisa mencetak token atau membekukan dompetmu), LP tidak dikunci (likuiditas bisa ditarik), konsentrasi top holder tinggi, likuiditas rendah, likuiditas sangat kecil dibanding market cap, dan token sangat baru. Jumlah holder dan detail top holder muncul saat kamu buka "Detail".</p>
+<p>Data DexScreener tidak mencakup token pump.fun yang belum lulus ke Raydium/PumpSwap. Data bisa telat beberapa menit.</p>
+</details>
+<script>
+{
+const DS='https://api.dexscreener.com', RC='https://api.rugcheck.xyz/v1/tokens/';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=x=>Math.max(0,Math.min(1,x||0));
+const usd=n=>n==null||isNaN(n)?'–':'$'+(n>=1e9?(n/1e9).toFixed(2)+'M':n>=1e6?(n/1e6).toFixed(2)+'jt':n>=1e3?(n/1e3).toFixed(1)+'rb':(+n).toFixed(0));
+const pct=n=>n==null||isNaN(n)?'–':(n>0?'+':'')+(+n).toFixed(1)+'%';
+const cls=n=>n>0?'up':n<0?'down':'';
+const ago=ms=>{if(!ms)return'?';const m=(Date.now()-ms)/6e4;return m<60?Math.round(m)+' mnt':m<1440?(m/60).toFixed(1)+' jam':(m/1440).toFixed(1)+' hari'};
+let tokens=[],rc=new Map(),full=new Map(),open=new Set(),seen=new Set(),timer,busy=false,rcDown=false;
+
+const S={get(k,d){try{const v=localStorage.getItem('sms_'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('sms_'+k,JSON.stringify(v))}catch{}}};
+for(const id of['sort','minliq','maxage']){$(id).value=S.get(id,$(id).value);if(!$(id).value)$(id).selectedIndex=0;$(id).onchange=()=>{S.set(id,$(id).value);render()}}
+for(const id of['hide','auto']){$(id).checked=S.get(id,$(id).checked);$(id).onchange=()=>{S.set(id,$(id).checked);id==='auto'?sched():render()}}
+
+async function j(url){const r=await fetch(url);if(!r.ok)throw new Error(r.status);return r.json()}
+
+function score(p){
+  const v=p.volume||{},t=(p.txns||{}).h1||{},pc=p.priceChange||{};
+  const h1=v.h1||0,h6=v.h6||0,m5=v.m5||0;
+  const acc1=h6>h1?h1/((h6-h1)/5||1):(h1>0?3:0);
+  const acc5=h1>0?(m5*12)/h1:0;
+  const b=t.buys||0,s=t.sells||0,tx=b+s,bp=tx?b/tx:0;
+  const parts=[
+    [.2,clamp((acc1-.5)/3.5)],
+    [.15,clamp((acc5-.5)/2.5)],
+    [.2,clamp((bp-.45)/.25)*clamp(tx/50)],
+    [.15,clamp(Math.log10(tx+1)/3.3)],
+    [.2,clamp((Math.log10(h1+1)-3)/3)],
+    [.1,clamp(((pc.h1||0)+10)/110)]];
+  const dump=(pc.h1||0)<-30||(pc.m5||0)<-20?.6:1;
+  return Math.round(100*dump*parts.reduce((a,[w,x])=>a+w*x,0));
+}
+
+function dsFlags(p){
+  const f=[],liq=p.liquidity?.usd||0,mc=p.marketCap||p.fdv||0,age=p.pairCreatedAt?(Date.now()-p.pairCreatedAt)/36e5:99;
+  const t=p.txns?.h1||{},tx=(t.buys||0)+(t.sells||0);
+  if(liq<10000)f.push(['d','Likuiditas sangat rendah']);else if(liq<30000)f.push(['w','Likuiditas rendah']);
+  if(mc&&liq/mc<.03)f.push(['d','Likuiditas < 3% market cap']);else if(mc&&liq/mc<.08)f.push(['w','Likuiditas tipis vs market cap']);
+  if(age<1)f.push(['w','Umur < 1 jam']);
+  if(tx>30&&t.sells>t.buys*1.5)f.push(['w','Jual jauh lebih banyak dari beli']);
+  if((p.priceChange?.h1||0)<-40)f.push(['d','Harga anjlok >40% dalam 1 jam']);
+  if((p.priceChange?.h24||0)>2000)f.push(['w','Sudah naik >20x dalam 24 jam']);
+  return f;
+}
+
+const RMAP=[[/mint auth/i,'Mint belum di-revoke'],[/freeze auth/i,'Freeze belum di-revoke'],[/lp unlocked|unlocked/i,'LP tidak dikunci'],[/top 10|top holders/i,'Top 10 holder terlalu besar'],[/single holder/i,'Satu holder dominan'],[/high holder/i,'Konsentrasi holder tinggi'],[/low liquidity/i,'Likuiditas rendah'],[/lp providers/i,'Penyedia LP sedikit'],[/mutable/i,'Metadata bisa diubah'],[/copycat/i,'Token tiruan'],[/rugged|rug/i,'Dev punya riwayat rugpull'],[/ownership/i,'Kepemilikan terlalu terpusat'],[/insider/i,'Jaringan insider terdeteksi'],[/creator/i,'Dev pegang banyak / riwayat dev buruk'],[/honeypot|transfer fee/i,'Kemungkinan honeypot / pajak transfer']];
+const tr=n=>{for(const[r,t]of RMAP)if(r.test(n))return t;return n};
+
+function rcFlags(a){
+  const s=rc.get(a);
+  if(!s)return rcDown?[['i','RugCheck tidak bisa diakses']]:[['i','Cek RugCheck…']];
+  if(s.err)return[['i','RugCheck: data tidak ada']];
+  const f=[];
+  for(const r of s.risks||[]){const lv=r.level==='danger'?'d':r.level==='warn'?'w':null;if(lv)f.push([lv,tr(r.name)])}
+  if(s.lpLockedPct!=null&&s.lpLockedPct>=90)f.push(['ok','LP terkunci '+Math.round(s.lpLockedPct)+'%']);
+  if(!f.some(x=>x[0]==='d'))f.push(['ok','Tanpa bahaya besar di RugCheck']);
+  return f;
+}
+const flagsOf=t=>{const m=new Map();for(const f of[...rcFlags(t.addr),...dsFlags(t.p)])if(!m.has(f[1]))m.set(f[1],f);return[...m.values()]};
+const danger=t=>flagsOf(t).filter(x=>x[0]==='d').length;
+const isHigh=t=>danger(t)>0||(rc.get(t.addr)?.score_normalised>=60);
+
+async function load(){
+  if(busy)return;busy=true;$('status').textContent='Mengambil data DexScreener…';
+  try{
+    const srcs=await Promise.allSettled(['/token-profiles/latest/v1','/token-boosts/latest/v1','/token-boosts/top/v1','/community-takeovers/latest/v1'].map(u=>j(DS+u)));
+    const addrs=[...new Set(srcs.flatMap(r=>r.status==='fulfilled'&&Array.isArray(r.value)?r.value:[]).filter(x=>x.chainId==='solana').map(x=>x.tokenAddress))];
+    if(!addrs.length)throw new Error('kosong');
+    const batches=[];for(let i=0;i<addrs.length;i+=30)batches.push(addrs.slice(i,i+30));
+    const res=await Promise.allSettled(batches.map(b=>j(DS+'/tokens/v1/solana/'+b.join(','))));
+    const best=new Map();
+    for(const r of res)if(r.status==='fulfilled')for(const p of r.value||[]){
+      const a=p.baseToken?.address;if(!a||!addrs.includes(a))continue;
+      const o=best.get(a);if(!o||(p.liquidity?.usd||0)>(o.liquidity?.usd||0))best.set(a,p)}
+    tokens=[...best].map(([addr,p])=>({addr,p,s:score(p)}));
+    $('status').textContent=tokens.length+' token Solana dipantau · update '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    render();rugQueue();
+  }catch(e){
+    $('status').textContent='Gagal mengambil data ('+e.message+'). Cek koneksi internet, lalu tekan Muat ulang.';
+    if(!tokens.length)$('list').innerHTML='<div class="empty">Belum ada data. Pastikan kamu membuka file ini di browser (Chrome) dengan internet aktif.</div>';
+  }finally{busy=false}
+}
+
+function visible(){
+  const minL=+$('minliq').value,maxA=+$('maxage').value,hide=$('hide').checked,k=$('sort').value;
+  let v=tokens.filter(t=>(t.p.liquidity?.usd||0)>=minL&&(!t.p.pairCreatedAt||(Date.now()-t.p.pairCreatedAt)/36e5<=maxA)&&(!hide||!isHigh(t)));
+  const key={score:t=>t.s,vol:t=>t.p.volume?.h1||0,tx:t=>(t.p.txns?.h1?.buys||0)+(t.p.txns?.h1?.sells||0),pc1:t=>t.p.priceChange?.h1||0,age:t=>t.p.pairCreatedAt||0,safe:t=>-(danger(t)*1000+(rc.get(t.addr)?.score_normalised??50))}[k];
+  return v.sort((a,b)=>key(b)-key(a));
+}
+
+function card(t){
+  const p=t.p,b=p.baseToken||{},h1=p.txns?.h1||{},tx=(h1.buys||0)+(h1.sells||0),bp=tx?h1.buys/tx*100:50;
+  const img=p.info?.imageUrl?`<img src="${esc(p.info.imageUrl)}" alt="" loading="lazy" onerror="this.className='ph';this.removeAttribute('src')">`:'<span class="ph"></span>';
+  const fl=flagsOf(t).map(([c,x])=>`<span class="f ${c}">${esc(x)}</span>`).join('');
+  const isNew=!seen.has(t.addr);
+  return `<article class="card${isNew&&seen.size?' new':''}" data-a="${esc(t.addr)}">
+<div class="top">${img}<div class="nm"><b>${esc(b.symbol)}</b><span>${esc(b.name)} · umur ${ago(p.pairCreatedAt)} · ${esc(p.dexId)}</span></div>
+<div class="sc"><b>${t.s}</b><span>momentum</span></div></div>
+<div class="meter"><i style="width:${t.s}%"></i></div>
+<div class="stats">
+<div><span>Market cap</span>${usd(p.marketCap||p.fdv)}</div>
+<div><span>Likuiditas</span>${usd(p.liquidity?.usd)}</div>
+<div><span>Volume 1 jam</span>${usd(p.volume?.h1)}</div>
+<div><span>Harga 5 mnt</span><b class="${cls(p.priceChange?.m5)}">${pct(p.priceChange?.m5)}</b></div>
+<div><span>Harga 1 jam</span><b class="${cls(p.priceChange?.h1)}">${pct(p.priceChange?.h1)}</b></div>
+<div><span>Harga 24 jam</span><b class="${cls(p.priceChange?.h24)}">${pct(p.priceChange?.h24)}</b></div>
+</div>
+<div><div class="stats" style="grid-template-columns:1fr 1fr;font-size:13px"><div><span>Beli 1 jam</span><b class="up">${h1.buys||0}</b></div><div style="text-align:right"><span>Jual 1 jam</span><b class="down">${h1.sells||0}</b></div></div>
+<div class="bs"><i style="width:${bp}%"></i></div></div>
+<div class="flags">${fl}</div>
+<div class="acts"><button data-act="det">${open.has(t.addr)?'Tutup detail':'Detail'}</button><button data-act="copy">Salin alamat</button>
+<a href="${esc(p.url)}" target="_blank" rel="noopener">DexScreener</a><a href="https://rugcheck.xyz/tokens/${esc(t.addr)}" target="_blank" rel="noopener">RugCheck</a></div>
+${open.has(t.addr)?`<div class="det">${detail(t)}</div>`:''}
+</article>`;
+}
+
+function detail(t){
+  const r=full.get(t.addr);
+  if(!r)return 'Memuat detail RugCheck…';
+  if(r.err)return 'Detail RugCheck tidak tersedia untuk token ini.';
+  const lp=r.markets?.length?Math.max(...r.markets.map(m=>m.lp?.lpLockedPct||0)):null;
+  const top=(r.topHolders||[]).slice(0,10),t10=top.reduce((a,h)=>a+(h.pct||0),0);
+  const rows=[['Skor risiko RugCheck',r.score_normalised!=null?r.score_normalised+' / 100 (makin tinggi makin berisiko)':'–'],['Jumlah holder',r.totalHolders!=null?r.totalHolders.toLocaleString('id-ID'):'–'],['Mint authority',r.mintAuthority?'MASIH AKTIF':'Sudah di-revoke'],['Freeze authority',r.freezeAuthority?'MASIH AKTIF':'Sudah di-revoke'],['LP terkunci',lp!=null?lp.toFixed(0)+'%':'–'],['Total top 10 holder',top.length?t10.toFixed(1)+'%':'–'],['Penyedia LP',r.totalLPProviders??'–'],['Status rugged',r.rugged?'YA, sudah rug':'Tidak']];
+  return `<table>${rows.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>
+<p style="margin:8px 0 4px">Top holder:</p><table>${top.map(h=>`<tr><td>${esc((h.owner||h.address||'').slice(0,4)+'…'+(h.owner||h.address||'').slice(-4))}${h.insider?' (insider)':''}</td><td>${(h.pct||0).toFixed(2)}%</td></tr>`).join('')}</table>`;
+}
+
+function render(){
+  const v=visible();
+  $('list').innerHTML=v.length?v.map(card).join(''):'<div class="empty">Tidak ada token yang cocok dengan filter. Coba longgarkan likuiditas atau umur.</div>';
+  v.forEach(t=>seen.add(t.addr));
+}
+
+let q=[],running=0;
+function rugQueue(){
+  q=visible().slice(0,40).map(t=>t.addr).filter(a=>{const x=rc.get(a);return!x||Date.now()-x.at>3e5});
+  for(let i=0;i<2;i++)pump();
+}
+async function pump(){
+  if(running>=2||!q.length)return;running++;
+  const a=q.shift();
+  try{const r=await j(RC+a+'/report/summary');r.at=Date.now();rc.set(a,r);rcDown=false}
+  catch(e){if(e.message==='404'||e.message==='400')rc.set(a,{err:1,at:Date.now()});else{rcDown=true;if(e.message==='429')await new Promise(r=>setTimeout(r,3000))}}
+  running--;rerenderOne(a);setTimeout(pump,350);
+}
+function rerenderOne(a){
+  const el=document.querySelector(`.card[data-a="${CSS.escape(a)}"]`),t=tokens.find(x=>x.addr===a);
+  if(el&&t){const n=document.createElement('div');n.innerHTML=card(t);el.replaceWith(n.firstElementChild)}
+}
+async function loadFull(a){
+  if(full.has(a)&&!full.get(a).err)return;
+  try{full.set(a,await j(RC+a+'/report'))}catch{full.set(a,{err:1})}
+  rerenderOne(a);
+}
+
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;
+  const a=b.closest('.card').dataset.a;
+  if(b.dataset.act==='det'){open.has(a)?open.delete(a):(open.add(a),loadFull(a));rerenderOne(a)}
+  else{try{await navigator.clipboard.writeText(a);b.textContent='Tersalin'}catch{b.textContent=a.slice(0,6)+'…'}setTimeout(()=>b.textContent='Salin alamat',1500)}
+});
+$('go').onclick=load;
+function sched(){clearInterval(timer);if($('auto').checked)timer=setInterval(()=>{if(!document.hidden)load()},60000)}
+sched();load();
+}
+</script>
+</body>
+</html>
