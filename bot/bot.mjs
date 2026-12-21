@@ -93,6 +93,6 @@ Sejak sinyal: ${P && sent.P ? ((P / sent.P - 1) * 100).toFixed(1) + '%' : '–'}
   }
 }
 
-fs.writeFileSync(STATE, JSON.stringify(state));
+if (TOKEN && CHAT && process.env.DRY_RUN !== '1') fs.writeFileSync(STATE, JSON.stringify(state)); // dry run tidak menandai sinyal sebagai terkirim
 console.log(`${T.size} token · ${nNew} sinyal baru · ${nExit} peringatan · ${DRY ? 'dry run' : 'terkirim'}`);
 process.exit(0);
