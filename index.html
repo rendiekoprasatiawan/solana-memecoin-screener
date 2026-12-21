@@ -78,6 +78,16 @@ main{padding:10px 0 30px;display:grid;gap:10px}
 .plan .lv{display:grid;grid-template-columns:7.5em 1fr auto;gap:8px;font-size:14px;padding:6px 8px;border-radius:8px;background:var(--card)}
 .plan .lv span{color:var(--mute);font-size:12px;align-self:center}
 .plan p{margin:0;font-size:13px;color:var(--mute)}
+.st{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.box h2{margin:0 0 8px;font:600 18px/1.2 "Inter Tight",sans-serif}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px}
+.kv span{color:var(--mute)}
+.lst{display:grid;gap:6px;font-size:14px}
+.lst div{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 10px;background:var(--card2);border-radius:10px}
+.lst small{color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:0}
+@media(max-width:560px){.st{grid-template-columns:1fr}}
 .empty{text-align:center;color:var(--mute);padding:40px 10px}
 .how{color:var(--mute);font-size:14px;padding-bottom:40px}
 .how summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items:center}
@@ -99,6 +109,7 @@ main{padding:10px 0 30px;display:grid;gap:10px}
 <label>Holder minimal<select id="minhold"><option value="0" selected>Semua</option><option value="100">100</option><option value="300">300</option><option value="1000">1.000</option></select></label>
 <label>Modal kamu (USD, opsional)<input id="modal" type="number" inputmode="decimal" min="0" placeholder="misal 100"></label>
 <label>Risiko per trade<select id="risk"><option value="1">1% modal</option><option value="2" selected>2% modal</option><option value="3">3% modal</option></select></label>
+<label style="grid-column:1/-1">API key Helius (gratis, untuk cek sniper &amp; bundle)<input id="hkey" type="password" autocomplete="off" placeholder="tempel API key dari helius.dev"></label>
 <label class="ck"><input type="checkbox" id="hide" checked> Sembunyikan "Bahaya"</label>
 <label class="ck"><input type="checkbox" id="auto" checked> Auto refresh 60 dtk</label>
 </div>
@@ -108,6 +119,7 @@ main{padding:10px 0 30px;display:grid;gap:10px}
 <button data-t="baru" aria-pressed="false">Baru</button>
 <button data-t="aman" aria-pressed="false">Paling aman</button>
 <button data-t="watch" aria-pressed="false">★ Watchlist</button>
+<button data-t="hasil" aria-pressed="false">Hasil &amp; simulasi</button>
 </div>
 <div class="status" id="status">Memuat…</div>
 </div></div>
@@ -136,11 +148,13 @@ const ago=ms=>{if(!ms)return'?';const m=(Date.now()-ms)/6e4;return m<60?Math.rou
 const S={get(k,d){try{const v=localStorage.getItem('sms2_'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('sms2_'+k,JSON.stringify(v))}catch{}}};
 
 let T=new Map(),rc=new Map(),open=new Set(),seen=new Set(),tab=S.get('tab','peluang'),timer,busy=false,rcDown=false;
-let watch=S.get('watch',{}),hold=S.get('hold',{});
+let snipe=new Map(),chartOn=new Set();
+let watch=S.get('watch',{}),hold=S.get('hold',{}),sigs=S.get('sigs',[]),paper=S.get('paper',{bal:1000,pos:{},hist:[]});
 
 /* ---------- controls ---------- */
 for(const id of['minliq','maxage','maxmc','minhold','modal','risk']){const v=S.get(id,null);if(v!=null)$(id).value=v;if(!$(id).value)$(id).selectedIndex=0;$(id).onchange=()=>{S.set(id,$(id).value);for(const t of T.values())if(t.p)calc(t);render()}}
 for(const id of['hide','auto']){$(id).checked=S.get(id,$(id).checked);$(id).onchange=()=>{S.set(id,$(id).checked);id==='auto'?sched():render()}}
+$('hkey').value=S.get('hkey','');$('hkey').onchange=()=>{S.set('hkey',$('hkey').value.trim())};
 $('fbtn').onclick=()=>{const on=$('filt').classList.toggle('on');$('fbtn').setAttribute('aria-expanded',on)};
 document.querySelectorAll('.tabs button').forEach(b=>{b.onclick=()=>{tab=b.dataset.t;S.set('tab',tab);setTabs();render();if(tab==='watch')load()}});
 function setTabs(){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tab));const w=Object.keys(watch).length;document.querySelector('[data-t=watch]').textContent='★ Watchlist'+(w?' ('+w+')':'')}
@@ -173,14 +187,17 @@ function momentum(t){
   const dump=(pc.h1||0)<-30||(pc.m5||0)<-20?.6:1;
   return{score:Math.round(100*dump*parts.reduce((a,[,w,x])=>a+w*x,0)/W),parts,hr};
 }
+function realHolders(r){
+  const pools=new Set((r.markets||[]).flatMap(m=>[m.pubkey,m.liquidityA,m.liquidityB]));
+  const ka=r.knownAccounts||{};
+  return(r.topHolders||[]).filter(h=>!pools.has(h.owner)&&!pools.has(h.address)&&!['AMM','LOCKER'].includes(ka[h.owner]?.type));
+}
 function safety(t){
   const p=t.p,r=rc.get(t.addr),ok=r&&!r.err;
   const liq=p.liquidity?.usd||0,mc=p.marketCap||p.fdv||0;
   const C=[];const add=(label,pass,w,crit,note='')=>C.push({label,pass,w,crit:crit&&pass===false,note});
   if(ok){
-    const pools=new Set((r.markets||[]).flatMap(m=>[m.pubkey,m.liquidityA,m.liquidityB]));
-    const ka=r.knownAccounts||{};
-    const real=(r.topHolders||[]).filter(h=>!pools.has(h.owner)&&!pools.has(h.address)&&!['AMM','LOCKER'].includes(ka[h.owner]?.type));
+    const real=realHolders(r);
     const t10=real.slice(0,10).reduce((a,h)=>a+(h.pct||0),0);
     const lp=r.markets?.length?Math.max(...r.markets.map(m=>m.lp?.lpLockedPct||0)):r.lpLockedPct;
     const sup=r.token?.supply,dev=sup?(r.creatorBalance||0)/sup*100:null;
@@ -197,6 +214,11 @@ function safety(t){
   }
   add('Likuiditas ≥ $20rb',liq>=20000,10,liq<5000,usd(liq));
   add('Likuiditas ≥ 5% market cap',mc?liq/mc>=.05:null,5,false,mc?(liq/mc*100).toFixed(1)+'%':'');
+  const sb=snipe.get(t.addr);
+  if(sb&&!sb.err){
+    add('Tanpa bundle besar (< 10%)',sb.bundlePct<10,8,sb.bundlePct>25,sb.bundleN?sb.bundleN+' dompet · '+sb.bundlePct.toFixed(1)+'%':'tidak ada');
+    add('Porsi sniper < 10%',sb.snipePct<10,5,false,sb.snipeN?sb.snipeN+' dompet · '+sb.snipePct.toFixed(1)+'%':'tidak ada');
+  }
   add('Punya website atau sosial media',!!(p.info?.websites?.length||p.info?.socials?.length),3,false);
   const known=C.filter(c=>c.pass!=null),score=Math.round(100*known.filter(c=>c.pass).reduce((a,c)=>a+c.w,0)/(known.reduce((a,c)=>a+c.w,0)||1));
   const crit=C.some(c=>c.crit);
@@ -237,9 +259,82 @@ function exitSignals(t){
   if(t.m.hr!=null&&t.m.hr<-30)out.push('Holder berkurang cepat');
   return out;
 }
+/* ---------- sniper & bundle (Helius RPC) ---------- */
+function rpcUrl(){const k=S.get('hkey','');const o=S.get('rpc','');return o||(k?'https://mainnet.helius-rpc.com/?api-key='+encodeURIComponent(k):'')}
+async function rpc(method,params){
+  const r=await fetch(rpcUrl(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+  if(!r.ok)throw new Error(r.status===401||r.status===403?'API key ditolak':'RPC '+r.status);
+  const d=await r.json();if(d.error)throw new Error(d.error.message||'RPC error');return d.result;
+}
+async function checkSnipe(a){
+  const r=rc.get(a);
+  if(!r||r.err){snipe.set(a,{err:'Data holder RugCheck belum ada'});return}
+  snipe.set(a,{busy:1});rerenderOne(a);
+  try{
+    const hs=realHolders(r).slice(0,15),firsts=[];
+    for(let i=0;i<hs.length;i+=3){
+      const part=await Promise.all(hs.slice(i,i+3).map(h=>rpc('getSignaturesForAddress',[h.address,{limit:1000}]).then(sg=>({h,old:sg.length<1000&&sg.length?sg[sg.length-1]:null})).catch(e=>{if(/key/.test(e.message))throw e;return{h,old:null}})));
+      firsts.push(...part);
+    }
+    const known=firsts.filter(x=>x.old);
+    if(!known.length)throw new Error('Riwayat holder terlalu panjang untuk dicek');
+    const launch=Math.min(...known.map(x=>x.old.slot));
+    const bySlot={};for(const x of known)(bySlot[x.old.slot]=bySlot[x.old.slot]||[]).push(x);
+    const bundles=Object.values(bySlot).filter(g=>g.length>=2).flat();
+    const snipers=known.filter(x=>x.old.slot-launch<=20);
+    const sum=l=>l.reduce((s,x)=>s+(x.h.pct||0),0);
+    snipe.set(a,{bundleN:bundles.length,bundlePct:sum(bundles),snipeN:snipers.length,snipePct:sum(snipers),checked:known.length,at:Date.now()});
+  }catch(e){snipe.set(a,{err:e.message})}
+  const t=T.get(a);if(t){calc(t);rerenderOne(a)}
+}
+function snipeHtml(t){
+  const sb=snipe.get(t.addr);
+  if(!rpcUrl())return`<p class="note">Isi API key Helius di ⚙ untuk mengecek apakah holder besar adalah sniper (beli di detik pertama) atau bundle (beberapa dompet beli di blok yang sama, biasanya milik dev). Daftar gratis di helius.dev.</p>`;
+  if(!sb)return`<button data-act="snipe">Cek sniper &amp; bundle</button>`;
+  if(sb.busy)return`<p class="note">Mengecek riwayat 15 holder terbesar…</p>`;
+  if(sb.err)return`<p class="note">Gagal: ${esc(sb.err)}.</p><button data-act="snipe">Coba lagi</button>`;
+  return`<div class="kv"><span>Bundle (beli di blok yang sama)</span><b class="${sb.bundlePct>=10?'down':'up'}">${sb.bundleN} dompet · ${sb.bundlePct.toFixed(1)}%</b><span>Sniper (masuk ≤ 8 detik pertama)</span><b class="${sb.snipePct>=10?'down':'up'}">${sb.snipeN} dompet · ${sb.snipePct.toFixed(1)}%</b><span>Holder yang berhasil dicek</span><b>${sb.checked} dari 15</b></div>
+<p class="note" style="margin-top:6px">Dihitung dari transaksi pertama tiap holder besar (di luar pool). Bundle atau sniper yang masih pegang banyak bisa membuang token sekaligus.</p>`;
+}
+
+/* ---------- signal tracker ---------- */
+const H=36e5;
+const activeSig=a=>sigs.find(x=>x.a===a&&Date.now()-x.t<24*H);
+function logSig(t){
+  const kind=t.pl.sig===1?'masuk':(t.pl.sig===3&&t.s.ready&&t.m.score>=40)?'hindari':null;
+  if(!kind||!t.s.ready||activeSig(t.addr))return;
+  const P=+t.p.priceUsd;if(!P)return;
+  sigs.push({a:t.addr,sym:t.p.baseToken?.symbol||'?',k:kind,t:Date.now(),P,op:t.op,eHi:t.pl.eHi,SL:t.pl.SL/((t.pl.eLo+t.pl.eHi)/2),last:P,mx:P,mn:P,c:{},e:null,r:null});
+  if(sigs.length>400)sigs.splice(0,sigs.length-400);
+  S.set('sigs',sigs);
+}
+function trackUpdate(){
+  const now=Date.now();
+  for(const x of sigs){
+    const age=now-x.t;if(age>26*H&&x.r)continue;
+    const t=T.get(x.a),P=+t?.p?.priceUsd;
+    if(P){x.last=P;x.mx=Math.max(x.mx,P);x.mn=Math.min(x.mn,P);
+      if(!x.e&&!x.r&&age<6*H&&P<=x.eHi)x.e={P,t:now};
+      if(x.e&&!x.r){const sl=x.e.P*x.SL;if(P<=sl)x.r={k:'SL',v:P/x.e.P-1,t:now};else if(P>=x.e.P*1.5)x.r={k:'TP1',v:.5,t:now}}}
+    for(const k of[1,6,24])if(x.c[k]==null&&age>=k*H)x.c[k]=P&&age<=k*H*1.3?P/x.P-1:'x';
+    if(!x.r&&age>=24*H)x.r=x.e?{k:'24j',v:x.last/x.e.P-1,t:now}:{k:'tidak terisi',v:0,t:now};
+    if(!x.r&&!x.e&&age>=6*H)x.r={k:'tidak terisi',v:0,t:now};
+  }
+  S.set('sigs',sigs);
+}
+const PFEE=.015;
+function paperBuy(t,amt){
+  const P=+t.p.priceUsd;if(!P||amt<=0||amt>paper.bal)return false;
+  const o=paper.pos[t.addr]||{sym:t.p.baseToken?.symbol,qty:0,cost:0,t:Date.now()};
+  o.qty+=amt*(1-PFEE)/P;o.cost+=amt;paper.pos[t.addr]=o;paper.bal-=amt;S.set('paper',paper);return true;
+}
+function paperSell(a){
+  const o=paper.pos[a],P=+T.get(a)?.p?.priceUsd;if(!o||!P)return;
+  const val=o.qty*P*(1-PFEE);paper.bal+=val;paper.hist.unshift({sym:o.sym,pnl:val-o.cost,r:val/o.cost-1,t:Date.now()});paper.hist=paper.hist.slice(0,50);delete paper.pos[a];S.set('paper',paper);
+}
 const SIG={1:['s1','Boleh masuk bertahap'],2:['s2','Tunggu'],3:['s3','Hindari']};
 const VL={a:'Aman relatif',w:'Waspada',d:'Bahaya',n:'Mengecek…'};
-function calc(t){t.m=momentum(t);t.s=safety(t);t.op=Math.round(t.m.score*(t.s.verdict==='d'?.3:.4+.6*t.s.score/100));t.pl=plan(t);t.ex=exitSignals(t)}
+function calc(t){t.m=momentum(t);t.s=safety(t);t.op=Math.round(t.m.score*(t.s.verdict==='d'?.3:.4+.6*t.s.score/100));t.pl=plan(t);t.ex=exitSignals(t);logSig(t)}
 
 /* ---------- data ---------- */
 async function fetchPairs(addrs){
@@ -258,12 +353,12 @@ async function load(){
   try{
     const srcs=await Promise.allSettled(['/token-profiles/latest/v1','/token-boosts/latest/v1','/token-boosts/top/v1','/community-takeovers/latest/v1'].map(u=>j(DS+u)));
     const fresh=srcs.flatMap(r=>r.status==='fulfilled'&&Array.isArray(r.value)?r.value:[]).filter(x=>x.chainId==='solana').map(x=>x.tokenAddress);
-    const addrs=[...new Set([...fresh,...Object.keys(watch),...[...T.values()].filter(t=>t.src.has('cari')).map(t=>t.addr)])];
+    const addrs=[...new Set([...fresh,...Object.keys(watch),...[...T.values()].filter(t=>t.src.has('cari')).map(t=>t.addr),...sigs.filter(x=>!x.r||Date.now()-x.t<25*H).map(x=>x.a),...Object.keys(paper.pos)])];
     if(!addrs.length)throw new Error('kosong');
     const best=await fetchPairs(addrs);
     for(const[a,p]of best)put(a,p,fresh.includes(a)?'feed':null);
     $('status').textContent=T.size+' token dipantau · update '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+(rcDown?' · RugCheck lambat/tidak bisa diakses':'');
-    render(true);rugQueue();
+    trackUpdate();render(true);rugQueue();
   }catch(e){
     $('status').textContent='Gagal mengambil data ('+e.message+'). Cek internet lalu tekan ↻.';
     if(!T.size)$('list').innerHTML='<div class="empty">Belum ada data. Pastikan internet aktif.</div>';
@@ -346,7 +441,10 @@ ${t.pl.tps.map(x=>`<div class="lv"><span>Target ${x.n}</span><b class="up">${fp(
 <div><h3>Checklist keamanan</h3>${!s.ready?'<p style="margin:0">Mengambil data RugCheck…</p>':s.rcErr?'<p style="margin:0 0 6px">Data RugCheck tidak tersedia, cek on-chain belum lengkap.</p>':''}
 <ul class="chk">${s.C.map(c=>`<li><b class="${c.pass==null?'':c.pass?'up':'down'}">${c.pass==null?'?':c.pass?'✓':'✗'}</b><span>${esc(c.label)}${c.crit?' <b class="down">(kritis)</b>':''}</span><small>${esc(c.note)}</small></li>`).join('')}</ul>
 ${rk.length?`<p style="margin:8px 0 0;font-size:13px">Catatan RugCheck: ${rk.map(r=>esc(r.name)).join(', ')}</p>`:''}</div>
+<div><h3>Chart</h3>${chartOn.has(t.addr)?`<iframe src="https://dexscreener.com/solana/${esc(p.pairAddress)}?embed=1&loadChartSettings=0&trades=0&tabs=0&info=0&chartLeftToolbar=0&chartTheme=dark&theme=dark&chartStyle=1&chartType=usd&interval=5" style="width:100%;height:380px;border:0;border-radius:10px;background:#000" loading="lazy" title="Chart ${esc(p.baseToken?.symbol)}"></iframe>`:'<button data-act="chart">Tampilkan chart 5 menit</button>'}</div>
+<div><h3>Sniper &amp; bundle</h3>${snipeHtml(t)}</div>
 <div><h3>DYOR: cek sendiri</h3><div class="acts">
+${paper.pos[t.addr]?`<button data-act="psell">Jual simulasi</button>`:t.pl.sig!==3?`<button data-act="pbuy">Beli simulasi $${(paper.bal*t.pl.sizePct).toFixed(0)}</button>`:''}
 <button data-act="watch">${w?'★ Hapus dari watchlist':'☆ Tambah ke watchlist'}</button><button data-act="copy">Salin alamat</button>
 <a href="${esc(p.url)}" target="_blank" rel="noopener">Chart</a>
 <a href="https://rugcheck.xyz/tokens/${a}" target="_blank" rel="noopener">RugCheck</a>
@@ -358,15 +456,48 @@ ${(p.info?.socials||[]).slice(0,2).map(x=>`<a href="${esc(x.url)}" target="_blan
 </div></div>`;
 }
 
+function keepFrames(from,to){const o=from.querySelector('iframe'),n=to.querySelector('iframe');if(o&&n)n.replaceWith(o)}
 function render(markSeen){
+  const old=document.createElement('div');document.querySelectorAll('#list iframe').forEach(f=>{const c=f.closest('.c');if(c){c.remove();old.appendChild(c)}});
+  if(tab==='hasil'&&!$('q').value.trim()){$('list').innerHTML=hasil();return}
   const v=visible().slice(0,80);
   const msg=tab==='watch'&&!$('q').value?'Watchlist masih kosong. Buka token lalu ketuk "Tambah ke watchlist".':'Tidak ada token yang cocok. Coba longgarkan filter (ikon ⚙).';
   $('list').innerHTML=v.length?v.map(card).join(''):`<div class="empty">${msg}</div>`;
+  old.querySelectorAll('.c').forEach(c=>{const n=document.querySelector(`#list .c[data-a="${CSS.escape(c.dataset.a)}"]`);if(n)keepFrames(c,n)});
   if(markSeen)v.forEach(t=>seen.add(t.addr));
 }
 function rerenderOne(a){
   const el=document.querySelector(`.c[data-a="${CSS.escape(a)}"]`),t=T.get(a);
-  if(el&&t){const n=document.createElement('div');n.innerHTML=card(t);el.replaceWith(n.firstElementChild)}
+  if(el&&t){const n=document.createElement('div');n.innerHTML=card(t);keepFrames(el,n);el.replaceWith(n.firstElementChild)}
+}
+
+function stat(k){
+  const L=sigs.filter(x=>x.k===k),done=L.filter(x=>x.r),fill=done.filter(x=>x.r.k!=='tidak terisi');
+  const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length*100:null;
+  const cp=h=>L.map(x=>x.c[h]).filter(v=>typeof v==='number');
+  const c24=cp(24);
+  return{n:L.length,fill:fill.length,tp:fill.filter(x=>x.r.k==='TP1').length,sl:fill.filter(x=>x.r.k==='SL').length,res:avg(fill.map(x=>x.r.v)),h1:avg(cp(1)),h6:avg(cp(6)),h24:avg(c24),win:c24.length?c24.filter(v=>v>0).length/c24.length*100:null,peak:avg(L.map(x=>x.mx/x.P-1))};
+}
+const pf=v=>v==null?'–':`<b class="${cls(v)}">${pct(v)}</b>`;
+function sbox(title,st,sub){
+  return `<div class="box"><h2>${title}</h2><p class="note" style="margin-bottom:8px">${sub}</p><div class="kv">
+<span>Jumlah sinyal</span><b>${st.n}</b><span>Entry terisi (limit kena)</span><b>${st.fill}</b>
+<span>Kena target 1 (+50%)</span><b class="up">${st.tp}</b><span>Kena stop loss</span><b class="down">${st.sl}</b>
+<span>Rata-rata hasil rencana</span>${pf(st.res)}<span>Rata-rata harga +1 jam</span>${pf(st.h1)}<span>Rata-rata harga +6 jam</span>${pf(st.h6)}<span>Rata-rata harga +24 jam</span>${pf(st.h24)}
+<span>Naik setelah 24 jam</span><b>${st.win==null?'–':st.win.toFixed(0)+'%'}</b><span>Rata-rata puncak tertinggi</span>${pf(st.peak)}</div></div>`;
+}
+function hasil(){
+  const pos=Object.entries(paper.pos),val=pos.reduce((s,[a,o])=>s+o.qty*(+T.get(a)?.p?.priceUsd||0),0),eq=paper.bal+val;
+  const rs=sigs.slice(-25).reverse();
+  const stat2=x=>x.r?(x.r.k==='TP1'?'<b class="up">Target 1 ✓</b>':x.r.k==='SL'?'<b class="down">Stop loss</b>':x.r.k==='24j'?pf(x.r.v*100):'<small>Tidak terisi</small>'):x.e?'<small>Posisi jalan</small>':'<small>Menunggu entry</small>';
+  return `<div class="st">${sbox('Sinyal "Boleh masuk"',stat('masuk'),'Diuji dengan rencana trading: limit di zona entry, stop loss, jual di +50%.')}${sbox('Pembanding: "Hindari" tapi ramai',stat('hindari'),'Token ramai yang gagal cek keamanan, diuji dengan aturan yang sama.')}</div>
+<div class="box"><h2>Paper trading</h2><div class="kv"><span>Saldo tunai virtual</span><b>$${paper.bal.toFixed(2)}</b><span>Nilai posisi</span><b>$${val.toFixed(2)}</b><span>Total ekuitas (modal awal $1.000)</span><b class="${cls(eq-1000)}">$${eq.toFixed(2)} (${pct((eq/1000-1)*100)})</b></div>
+${pos.length?`<h3 style="margin:12px 0 6px;font-size:13px;color:var(--mute)">Posisi terbuka</h3><div class="lst">${pos.map(([a,o])=>{const v=o.qty*(+T.get(a)?.p?.priceUsd||0);return`<div><span>${esc(o.sym)} <small>modal $${o.cost.toFixed(0)}</small></span>${pf((v/o.cost-1)*100)}<button data-ps="${esc(a)}" style="min-height:36px;font-size:13px">Jual</button></div>`}).join('')}</div>`:'<p class="note" style="margin-top:8px">Belum ada posisi. Buka token lalu ketuk "Beli simulasi".</p>'}
+${paper.hist.length?`<h3 style="margin:12px 0 6px;font-size:13px;color:var(--mute)">Riwayat · menang ${paper.hist.filter(h=>h.pnl>0).length} dari ${paper.hist.length}</h3><div class="lst">${paper.hist.slice(0,10).map(h=>`<div><span>${esc(h.sym)}</span>${pf(h.r*100)}<small>${h.pnl>=0?'+':''}$${h.pnl.toFixed(2)}</small></div>`).join('')}</div>`:''}
+</div>
+<div class="box"><h2>Sinyal terakhir</h2>${rs.length?`<div class="lst">${rs.map(x=>`<div><span>${esc(x.sym)} <small>${x.k==='masuk'?'Masuk':'Hindari'} · ${ago(x.t)} lalu</small></span>${pf((x.last/x.P-1)*100)}${stat2(x)}</div>`).join('')}</div>`:'<p class="note">Belum ada sinyal tercatat. Biarkan app terbuka; tiap token yang dapat sinyal akan dicatat dan dipantau 24 jam.</p>'}</div>
+<p class="note">Hasil hanya terpantau selama app terbuka di HP ini. Saat app tertutup, cek 1/6/24 jam yang terlewat ditandai kosong. Perlu puluhan sinyal sebelum angkanya berarti. Biaya dan slippage simulasi 1,5% per transaksi.</p>
+<div class="row"><button id="rst" style="font-size:14px">Reset data hasil &amp; simulasi</button></div>`;
 }
 
 /* ---------- RugCheck queue ---------- */
@@ -393,10 +524,19 @@ $('list').addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.closest('.c').dataset.a,t=T.get(a);
   if(b.dataset.act==='tog'){open.has(a)?open.delete(a):(open.add(a),(!rc.get(a)||rc.get(a).err)&&rcFetch(a,true));rerenderOne(a)}
+  else if(b.dataset.act==='chart'){chartOn.add(a);rerenderOne(a)}
+  else if(b.dataset.act==='snipe'){checkSnipe(a)}
+  else if(b.dataset.act==='pbuy'){if(paperBuy(t,paper.bal*t.pl.sizePct)){b.textContent='Dibeli (simulasi) ✓';setTimeout(()=>rerenderOne(a),1200)}}
+  else if(b.dataset.act==='psell'){paperSell(a);rerenderOne(a)}
   else if(b.dataset.act==='watch'){watch[a]?delete watch[a]:(watch[a]={p:+t.p.priceUsd||null,t:Date.now(),liq:t.p.liquidity?.usd||null});S.set('watch',watch);setTabs();rerenderOne(a)}
   else if(b.dataset.act==='copy'){try{await navigator.clipboard.writeText(a);b.textContent='Tersalin ✓'}catch{b.textContent=a}setTimeout(()=>b.textContent='Salin alamat',1800)}
 });
 $('go').onclick=load;
+let rstArm=0;
+$('list').addEventListener('click',e=>{
+  const ps=e.target.closest('[data-ps]');if(ps){paperSell(ps.dataset.ps);render();return}
+  if(e.target.id==='rst'){if(Date.now()-rstArm<4000){sigs=[];paper={bal:1000,pos:{},hist:[]};S.set('sigs',sigs);S.set('paper',paper);render()}else{rstArm=Date.now();e.target.textContent='Ketuk lagi untuk konfirmasi reset'}}
+});
 function sched(){clearInterval(timer);if($('auto').checked)timer=setInterval(()=>{if(!document.hidden)load()},60000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('auto').checked)load()});
 sched();load();
